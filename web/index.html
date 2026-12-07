@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Curtains</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div class="bg-glow"></div>
+
+<div class="container">
+    <header>
+        <div class="brand">
+            <h1>Smart Curtains <span class="thin"></span></h1>
+        </div>
+        <div id="current-time">00:00</div>
+    </header>
+
+    <div class="grid">
+        <div class="card glass">
+            <h3>Current Status</h3>
+            <div class="status-display">
+                <div class="status-icon" id="icon-status">▤</div>
+                <div class="status-info">
+                    <div class="status-text" id="status-label">OPEN</div>
+                    <div class="small-text">Last Sync: <span id="last-sync">connecting...</span></div>
+                </div>
+            </div>
+            <button class="btn btn-main" id="main-toggle-btn" onclick="toggleCurtain()">CLOSE NOW</button>
+        </div>
+
+        <div class="card glass">
+            <h3>Schedule Automation</h3>
+            <div id="rules-container">
+                <div class="rule-item animate-in">
+                    <div class="rule-info">
+                        <span class="rule-time">07:30</span>
+                        <span class="rule-action">Open</span>
+                    </div>
+                    <label class="switch"><input type="checkbox" checked><span class="slider"></span></label>
+                </div>
+            </div>
+            <button class="btn btn-secondary" onclick="openModal()">+ ADD NEW RULE</button>
+        </div>
+
+        <div class="card glass">
+            <h3>Light Sensor</h3>
+            <div class="setting-row">
+                <span>Adaptive Mode</span>
+                <label class="switch"><input type="checkbox" id="auto-mode-toggle"><span class="slider"></span></label>
+            </div>
+            <div class="sensor-ui">
+                <p class="small-text">Current Light: <span id="current-light" class="highlight">--</span>%</p>
+                <p class="small-text">Closing Threshold: <span id="lux-val" class="highlight">20</span>%</p>
+                <input type="range" min="0" max="100" value="20" class="range-slider" id="lux-slider">
+                <div class="range-labels">
+                    <span>🌙</span>
+                    <span>☀️</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="modal-overlay">
+    <div class="modal-content glass animate-pop">
+        <h3>New Automation</h3>
+        
+        <div class="input-group">
+            <label>Time (Type or click the clock)</label>
+            <input type="time" id="new-rule-time" class="custom-time-input" required>
+        </div>
+
+        <div class="input-group">
+            <label>Action</label>
+            <select id="new-rule-action">
+                <option value="Open">Open Curtains</option>
+                <option value="Close">Close Curtains</option>
+            </select>
+        </div>
+
+        <div class="modal-actions">
+            <button class="btn btn-main" onclick="saveRule()">SAVE RULE</button>
+            <button class="btn btn-cancel" onclick="closeModal()">CANCEL</button>
+        </div>
+    </div>
+</div>
+
+<!-- Firebase & Smart Curtains Logic -->
+<script type="module">
+  // 1. Import Firebase tools (using version 10 for stability)
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+  import { getDatabase, ref, set, onValue, push, remove } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+  // 2. Your specific Firebase configuration
+  const firebaseConfig = {
+    apiKey: "AIzaSyA76yFXWJLTa4DXX8a_tmUrWRS46TcRfJE",
+    authDomain: "curtains-a71cd.firebaseapp.com",
+    databaseURL: "https://curtains-a71cd-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "curtains-a71cd",
+    storageBucket: "curtains-a71cd.firebasestorage.app",
+    messagingSenderId: "1036177208908",
+    appId: "1:1036177208908:web:ff814be16a9f7be2ee66e9",
+    measurementId: "G-YVM25BZJHF"
+  };
+
+  // 3. Initialize Firebase
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+
+  // --- DATABASE REFERENCES ---
+  const statusRef = ref(db, 'curtainStatus');
+  const luxRef = ref(db, 'luxThreshold');
+  const modeRef = ref(db, 'adaptiveMode');
+  const rulesRef = ref(db, 'rules');
+
+  // --- 4. LISTEN FOR DATABASE CHANGES (Updates UI automatically) ---
+  
+  // Update Open/Closed status
+  onValue(statusRef, (snapshot) => {
+    const status = snapshot.val() || "OPEN";
+    document.getElementById('status-label').innerText = status;
+    document.getElementById('main-toggle-btn').innerText = status === "OPEN" ? "CLOSE NOW" : "OPEN NOW";
+    document.getElementById('icon-status').innerText = status === "OPEN" ? "▤" : "▥";
+    document.getElementById('icon-status').style.color = status === "OPEN" ? "#00d2ff" : "#888";
+    document.getElementById('last-sync').innerText = new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+  });
+
+  // Live light level reported by the ESP32 sensor
+  onValue(ref(db, 'sensor/currentLight'), (snapshot) => {
+    const val = snapshot.val();
+    document.getElementById('current-light').innerText = (val === null) ? "--" : val;
+  });
+
+  // Update Light Sensor Slider
+  onValue(luxRef, (snapshot) => {
+    const val = snapshot.val() || 20;
+    document.getElementById('lux-slider').value = val;
+    document.getElementById('lux-val').innerText = val;
+  });
+
+  // Update Auto-Mode Switch
+  onValue(modeRef, (snapshot) => {
+    document.getElementById('auto-mode-toggle').checked = snapshot.val() || false;
+  });
+
+  // Update Automation Rules List
+  onValue(rulesRef, (snapshot) => {
+    const container = document.getElementById('rules-container');
+    container.innerHTML = "";
+    const data = snapshot.val() || {};
+    // Built with textContent (not innerHTML) so values from the database are never run as code
+    for (const id in data) {
+      const rule = data[id];
+      const item = document.createElement('div');
+      item.className = 'rule-item animate-in';
+      const info = document.createElement('div');
+      info.className = 'rule-info';
+      const time = document.createElement('span');
+      time.className = 'rule-time';
+      time.textContent = rule.time;
+      const action = document.createElement('span');
+      action.className = 'rule-action';
+      action.textContent = rule.action;
+      info.append(time, action);
+      const del = document.createElement('button');
+      del.className = 'btn-delete';
+      del.textContent = '✕';
+      del.onclick = () => window.deleteRule(id);
+      item.append(info, del);
+      container.appendChild(item);
+    }
+    if (!container.children.length) {
+      container.innerHTML = '<p class="small-text">No rules yet.</p>';
+    }
+  });
+
+  // --- 5. SEND DATA TO DATABASE (User Interactions) ---
+
+  // Button: Open/Close
+  window.toggleCurtain = () => {
+    const currentStatus = document.getElementById('status-label').innerText;
+    const newStatus = currentStatus === "OPEN" ? "CLOSED" : "OPEN";
+    set(statusRef, newStatus);
+  };
+
+  // Slider: Light Sensor
+  document.getElementById('lux-slider').oninput = (e) => {
+    const val = e.target.value;
+    document.getElementById('lux-val').innerText = val; // Fast UI update
+    set(luxRef, Number(val)); // Save to DB as a number (the ESP32 reads it with getInt)
+  };
+
+  // Switch: Adaptive Mode
+  document.getElementById('auto-mode-toggle').onchange = (e) => {
+    set(modeRef, e.target.checked);
+  };
+
+  // Modal: Save New Rule
+  window.saveRule = () => {
+    const time = document.getElementById('new-rule-time').value;
+    const action = document.getElementById('new-rule-action').value;
+    if(time) {
+      push(rulesRef, { time, action });
+      window.closeModal();
+    } else {
+      alert("Please select a time!");
+    }
+  };
+
+  // Delete Rule
+  window.deleteRule = (id) => {
+    if(confirm("Delete this automation?")) {
+      remove(ref(db, `rules/${id}`));
+    }
+  };
+
+  // --- UI HELPERS (Modal & Clock) ---
+  window.openModal = () => document.getElementById('modal-overlay').style.display = 'flex';
+  window.closeModal = () => document.getElementById('modal-overlay').style.display = 'none';
+
+  setInterval(() => {
+    const now = new Date();
+    document.getElementById('current-time').innerText = now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+  }, 1000);
+
+</script>
+</body>
+</html>
