@@ -2,9 +2,8 @@
 
 IoT curtains you can control from anywhere: an **ESP32** drives two motors, reads a **light sensor** and stays in sync, in real time, with a **web dashboard** through **Firebase Realtime Database**.
 
-<!-- Add your photos / GIF here. Example:
-![Smart Curtains in action](media/demo.gif)
--->
+<p align="center"><img src="media/breadboard.jpg" alt="Smart Curtains circuit: ESP32, motor driver, power module and light sensor" width="520"></p>
+<p align="center"><em>The circuit: ESP32, dual H-bridge motor driver, breadboard power module and LDR light sensor.</em></p>
 
 ## What it does
 
@@ -40,7 +39,13 @@ IoT curtains you can control from anywhere: an **ESP32** drives two motors, read
 | Motor 2 (through an H-bridge driver) | GPIO 19, GPIO 18 |
 | LDR light sensor (voltage divider) | GPIO 34 (analog) |
 
-<!-- Add the exact parts you used, e.g. ESP32 DevKit V1, L298N / L9110S driver, DC motors, 10 kΩ resistor -->
+**Parts:**
+- ESP32 development board (2.4 GHz WiFi)
+- dual H-bridge DC motor driver module
+- 2 × DC motors, one for each curtain
+- breadboard power supply module, powered by a 9 V battery for the motors
+- LDR photoresistor with a resistor as a voltage divider
+- breadboard and jumper wires
 
 ## Project structure
 
